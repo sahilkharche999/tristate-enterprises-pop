@@ -1137,6 +1137,22 @@ def run_preflight(
     return detailed["blocking"], detailed["warnings"]
 
 
+def _draft_contents(session: Session, hoa_id: int) -> tuple[bool, bool]:
+    """Whether the active draft has budget lines and reserve components.
+
+    Read on its own so the readiness cards stay true when another input
+    (a unit count of 0, say) stops the full preflight early.
+    """
+    from ..services import budget_history_service
+
+    try:
+        draft = budget_history_service.get_active_draft(session, hoa_id)
+    except LookupError:
+        return False, False
+    reserve = from_reserve_study_extraction(_build_reserve_doc_from_draft(draft))
+    return bool(draft.line_items), bool(reserve.components)
+
+
 def run_preflight_detailed(
     session: Session,
     hoa_id: int,
@@ -1147,29 +1163,31 @@ def run_preflight_detailed(
     has_budget = False
     has_reserve_components = False
     try:
+        has_budget, has_reserve_components = _draft_contents(session, hoa_id)
         bundle = _resolve_preflight_inputs(session, hoa_id, fiscal_year)
-        has_budget = bool(bundle.budget_draft and bundle.budget_draft.line_items)
-        has_reserve_components = bool(
-            bundle.reserve_snapshot and bundle.reserve_snapshot.components
-        )
     except CompileError as exc:
         if exc.errors:
-            blocking, warnings = partition_errors(exc.errors)
+            errors = list(exc.errors)
         else:
             field = exc.field_paths[0] if exc.field_paths else "setup"
-            blocking, warnings = [PreflightError(
+            errors = [PreflightError(
                 field_path=field,
                 message=str(exc),
                 severity="blocking",
-            )], []
-        blocking, warnings = partition_errors(_attach_fix_links(blocking + warnings, hoa_id))
+            )]
+        mapping_errors, mapping_step_status = _assessment_mapping_preflight_errors(
+            session, hoa_id, fiscal_year
+        )
+        blocking, warnings = partition_errors(
+            _attach_fix_links(errors + mapping_errors, hoa_id)
+        )
         steps = _build_readiness_steps(
             hoa_id=hoa_id,
             blocking=blocking,
             warnings=warnings,
-            mapping_step_status="needs_action",
-            has_budget=False,
-            has_reserve_components=False,
+            mapping_step_status=mapping_step_status,
+            has_budget=has_budget,
+            has_reserve_components=has_reserve_components,
         )
         return {"blocking": blocking, "warnings": warnings, "steps": steps}
     except LookupError:
@@ -1281,15 +1299,15 @@ def run_preflight_detailed(
             errors.append(PreflightError(
                 field_path="hoa_settings.reserve_cash_balance_eoy_prior",
                 message=(
-                    "Reserve cash balance (end of prior year) is $0. "
+                    f"Reserve fund balance at the start of {fiscal_year} is $0. "
                     "Generation is allowed, but percent funded will look empty "
                     "if the association actually holds reserves."
                 ),
                 severity="warning",
                 code="reserve_cash_zero",
                 suggested_fix=(
-                    "Confirm cash is intentionally zero in Disclosure Defaults, "
-                    "or enter the board’s reserve cash balance."
+                    "Enter it under Money defaults → Reserve fund balance, or "
+                    "leave it at $0 if the association has no reserves."
                 ),
             ))
     except Exception:

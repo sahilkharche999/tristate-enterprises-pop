@@ -438,7 +438,7 @@ export const HOADisclosureSettingsForm = forwardRef<
     ['reserve_study_date', 'Reserve study report date (free text, e.g. "November 5, 2024")', 'text'],
     ['letter_signed_by', 'Letter signed by', 'text'],
     ['reserve_cash_balance_eoy_prior', 'Reserve cash balance (end of prior year)', 'number'],
-    ['fund_balance_boy_operations', 'Operating fund balance (beginning of year)', 'number'],
+    ['fund_balance_boy_operations', 'Operating fund balance at the start of the year (not reserves)', 'number'],
     ['monthly_assessment_per_unit_prior', 'Monthly assessment per unit (prior year)', 'number'],
     ['interest_rate_after_tax', 'Interest rate after tax (%, e.g. 2.25)', 'number'],
     ['replacement_fund_monthly_assessment_per_unit', 'Replacement fund monthly assessment per unit (30-year forecast base; blank = derive from reserve study ÷ units ÷ 12)', 'number'],
@@ -1126,25 +1126,10 @@ export const HOADisclosureSettingsForm = forwardRef<
       {activeTab === 'money' ? (
         <div className="space-y-4">
           <p className="text-xs text-[#92400e]">
-            Required for package: reserve funding source and dated cash for this package year.
+            Required for package: the reserve fund balance with its as-of date, and the reserve
+            funding source.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {renderScalarFields(MONEY_SCALAR_KEYS)}
-            <label data-setting-field="financial_packet_archetype" className="block text-sm">
-              <span className="block text-xs text-[#737373] mb-1">
-                Financial packet archetype
-              </span>
-              <select
-                value={settings.financial_packet_archetype}
-                onChange={(e) =>
-                  update('financial_packet_archetype', e.target.value as FinancialPacketArchetype)
-                }
-                className="w-full border border-[#d4d4d4] rounded px-2 py-1 text-sm"
-              >
-                <option value="dual-fund">Dual-fund accountant statement</option>
-                <option value="reserve-only">Reserve-only accountant statement</option>
-              </select>
-            </label>
             {(() => {
               const cashYear =
                 packageYear && packageYear > 0 ? packageYear : new Date().getFullYear();
@@ -1170,14 +1155,16 @@ export const HOADisclosureSettingsForm = forwardRef<
                   className="sm:col-span-2 space-y-2 rounded border border-[#e5e5e5] p-3"
                 >
                   <h4 className="text-sm font-semibold text-[#111]">
-                    Reserve cash for fiscal {cashYear}
+                    Reserve fund balance at the start of {cashYear}
                   </h4>
                   <p className="text-xs text-[#737373]">
-                    Dated opening cash for this package year. Undated leftover cash blocks generate.
+                    Reserve cash on hand when {cashYear} opens, usually as of 12/31/{cashYear - 1}.
+                    Undated amounts block generate.
                   </p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <label className="block text-sm">
-                      <span className="block text-xs text-[#737373] mb-1">Cash amount ($)</span>
+                    {/* The zero-cash warning links here by this field name. */}
+                    <label data-setting-field="reserve_cash_balance_eoy_prior" className="block text-sm">
+                      <span className="block text-xs text-[#737373] mb-1">Reserve fund balance ($)</span>
                       <input
                         type="number"
                         step="any"
@@ -1214,6 +1201,22 @@ export const HOADisclosureSettingsForm = forwardRef<
                 </div>
               );
             })()}
+            {renderScalarFields(MONEY_SCALAR_KEYS)}
+            <label data-setting-field="financial_packet_archetype" className="block text-sm">
+              <span className="block text-xs text-[#737373] mb-1">
+                Financial packet archetype
+              </span>
+              <select
+                value={settings.financial_packet_archetype}
+                onChange={(e) =>
+                  update('financial_packet_archetype', e.target.value as FinancialPacketArchetype)
+                }
+                className="w-full border border-[#d4d4d4] rounded px-2 py-1 text-sm"
+              >
+                <option value="dual-fund">Dual-fund accountant statement</option>
+                <option value="reserve-only">Reserve-only accountant statement</option>
+              </select>
+            </label>
             <label data-setting-field="reserve_funding_source" className="block text-sm sm:col-span-2">
               <span className="block text-xs text-[#737373] mb-1">
                 Reserve funding source{' '}

@@ -2596,6 +2596,9 @@ def _persist_reserve_study_to_draft(
         document_role="reserve_study",
         enrichment_status="completed",
     )
+    # Release SQLite's write lock before the minute-long Gemini read, so other
+    # requests can still write while it runs.
+    session.commit()
 
     try:
         reserve_result = _extract_reserve_study_sync(

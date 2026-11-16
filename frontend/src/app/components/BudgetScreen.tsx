@@ -734,8 +734,24 @@ export function BudgetScreen({
 
   const handleReplaceReserveFile = async (file: File) => {
     if (!draftId) return;
-    const updatedDraft = await replaceReserveStudy(hoaId, draftId, file);
-    handleReserveStudyReplaced(updatedDraft);
+    // The read takes about a minute; one toast follows it from start to result.
+    const toastId = toast.loading('Reading the reserve study. This takes about a minute.');
+    try {
+      const updatedDraft = await replaceReserveStudy(hoaId, draftId, file);
+      handleReserveStudyReplaced(updatedDraft);
+      const itemCount = updatedDraft.reserve_study_rows.filter((row) => row.row_type !== 'header').length;
+      if (itemCount > 0) {
+        toast.success(`Read ${itemCount} reserve items. Review them, then Apply to Budget.`, { id: toastId });
+      } else {
+        toast.warning('No reserve items could be read from this PDF. See the warnings on this tab.', {
+          id: toastId,
+        });
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Could not upload the reserve study. Please try again.'), {
+        id: toastId,
+      });
+    }
   };
 
   const executeReplaceBudgetFile = async (file: File) => {
@@ -2272,6 +2288,7 @@ export function BudgetScreen({
               onSave={handleSaveReserveStudy}
               onApply={handleApplyReserveStudy}
               onReplaceFile={draftId ? handleReplaceReserveFile : undefined}
+              hasSourcePdf={reserveStudyUploadId != null}
               hasUnsavedChanges={hasUnsavedReserveStudyChanges}
               isSaving={isSavingReserveStudy}
               isApplying={isApplyingReserveStudy}

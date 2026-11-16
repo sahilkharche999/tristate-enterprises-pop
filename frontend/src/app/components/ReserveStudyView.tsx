@@ -36,6 +36,8 @@ interface ReserveStudyViewProps {
   onSave: () => Promise<void>;
   onApply: () => Promise<void>;
   onReplaceFile?: (file: File) => Promise<void>;
+  // False until a study PDF is attached, so the button reads "Upload PDF" rather than "Replace".
+  hasSourcePdf?: boolean;
   hasUnsavedChanges: boolean;
   isSaving: boolean;
   isApplying: boolean;
@@ -77,6 +79,7 @@ export function ReserveStudyView({
   onSave,
   onApply,
   onReplaceFile,
+  hasSourcePdf = false,
   hasUnsavedChanges,
   isSaving,
   isApplying,
@@ -163,7 +166,7 @@ export function ReserveStudyView({
                   className="whitespace-nowrap border-[#d4d4d4] text-[#525252] hover:bg-[#f5f5f5] gap-1.5"
                 >
                   <Upload className="h-4 w-4" />
-                  {isReplacing ? 'Replacing…' : 'Replace PDF'}
+                  {isReplacing ? 'Reading PDF…' : hasSourcePdf ? 'Replace PDF' : 'Upload PDF'}
                 </Button>
               </>
             ) : null}

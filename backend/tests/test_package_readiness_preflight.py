@@ -175,3 +175,42 @@ def test_zero_cash_is_warning_not_in_blocking_partition():
     blocking, warnings = partition_errors(errors)
     assert blocking == []
     assert len(warnings) == 1
+
+
+def test_cards_show_the_real_draft_when_units_stop_the_check(monkeypatch):
+    """Woodview, Nov 15: a unit count of 0 must not make the cards claim there is no budget or study."""
+    from app.disclosure_package.compiler import CompileError
+    from app.services import budget_history_service
+
+    units = PreflightError(
+        field_path="hoa_metadata.units",
+        message="HOA unit count is missing or invalid.",
+        severity="blocking",
+    )
+
+    def _blocked(*_args, **_kwargs):
+        raise CompileError("Preflight blocked compilation: 1 error(s)", errors=[units])
+
+    draft = SimpleNamespace(
+        line_items=[{"label": "Landscaping", "annual_budget": 1000}],
+        reserve_study_rows=[
+            {"line_item": "Roof", "useful_life": 25, "remaining_life": 10, "replacement_cost": 50000},
+        ],
+        reserve_funding_plan_rows=[],
+        reserve_study_upload_id=7,
+    )
+    monkeypatch.setattr(dp_service, "_resolve_preflight_inputs", _blocked)
+    monkeypatch.setattr(budget_history_service, "get_active_draft", lambda _session, _hoa_id: draft)
+    monkeypatch.setattr(
+        dp_service, "_assessment_mapping_preflight_errors", lambda *_args: ([], "not_required")
+    )
+
+    result = dp_service.run_preflight_detailed(MagicMock(), 22, 2027)
+
+    steps = {step["id"]: step["status"] for step in result["steps"]}
+    assert steps["budget_draft"] == "done"
+    assert steps["reserve_study"] == "done"
+    assert steps["assessment_setup"] == "not_required"
+    assert steps["assessment_mapping"] == "not_required"
+    assert steps["disclosure_settings"] == "needs_action"
+    assert [finding.field_path for finding in result["blocking"]] == ["hoa_metadata.units"]

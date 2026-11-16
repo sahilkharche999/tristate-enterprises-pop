@@ -466,14 +466,17 @@ async def replace_budget_reserve_study(
             detail="Reserve study must be a PDF file. Please upload a .pdf document.",
         )
     try:
-        return budget_history_service.replace_reserve_study(
+        file_bytes = await reserve_study_file.read()
+        # Extraction blocks on Gemini for a minute or more; keep the event loop free.
+        return await run_in_threadpool(
+            budget_history_service.replace_reserve_study,
             session,
             hoa_id=hoa_id,
             draft_id=draft_id,
             actor=current_user,
             reserve_filename=filename,
             reserve_content_type=reserve_study_file.content_type,
-            reserve_file_bytes=await reserve_study_file.read(),
+            reserve_file_bytes=file_bytes,
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
