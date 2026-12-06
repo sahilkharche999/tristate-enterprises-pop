@@ -7,6 +7,7 @@ from io import BytesIO
 
 from pypdf import PdfReader
 
+from app.rating_index import charts
 from app.rating_index.engine import PlanYear, project, score_year
 from app.rating_index.metrics import CATEGORIES, METRICS
 from app.rating_index.report import render_report
@@ -149,3 +150,43 @@ def test_empty_projection_prints_the_missing_budget_line():
     assert "A reserve projection needs this HOA's budget and reserve study." in analysis
     assert "Start of Year Reserves" not in analysis
     assert "Prepared For" not in pages[0]
+
+
+def _projection_rows(plan, answers):
+    return build_payload(answers, plan=plan)["projection"]
+
+
+def test_a_1000_score_label_sits_inside_the_projection_chart():
+    plan = [PlanYear(2026 + i, D(200000 + 20000 * i), D(180000), D(10000), D(2000), D(30000)) for i in range(10)]
+    rows = _projection_rows(plan, {"res_funding": D(100)})
+    assert rows[0]["score"] == 1000
+    svg = charts.projection(rows)
+
+    boxes = [float(y) for y in re.findall(r'<rect x="[^"]+" y="([^"]+)" width="30"', svg)]
+    labels = [(float(y), float(size)) for y, size in re.findall(r'<text x="[^"]+" y="([^"]+)" font-size="([^"]+)"', svg)]
+    assert len(boxes) == 10
+    assert min(boxes) >= 0
+    assert all(y - size >= 0 for y, size in labels)
+
+
+def test_an_all_zero_reserve_plan_still_renders():
+    plan = [PlanYear(2026 + i, D(0), D(0), D(0), D(0), D(0)) for i in range(10)]
+    payload = build_payload({"res_funding": D(0)}, plan=plan)
+
+    pages = _pages(render_report(payload, generated_on=GENERATED_ON))
+
+    assert "Reserve Projection Analysis" in _page(pages, "The following table details")
+
+
+def test_a_250_character_name_keeps_the_cover_on_one_page():
+    payload = build_payload({"res_funding": D(78)}, prepared_for=(
+        "The Honorable Board of Directors, Finance Committee, Reserve Study Task Force, "
+        "and Prospective Buyers & Institutional Mortgage Underwriters of Northern California"
+    ))
+    payload["hoa"]["name"] = ("The Grand Estates at Mountain View Valley Commons Master Homeowners Community " * 4)[:250]
+    payload["hoa"]["city"] = "Mountain View, Santa Clara County, California 94040"
+
+    pages = _pages(render_report(payload, generated_on=GENERATED_ON))
+
+    assert "Copyright © 2026, Rating Index Inc. All Rights Reserved" in pages[0]
+    assert pages[1].startswith("Legal Disclaimer")

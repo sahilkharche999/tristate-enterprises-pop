@@ -104,13 +104,14 @@ def _money(value: float) -> str:
 def projection(rows: Sequence[Mapping[str, object]]) -> str:
     """Rows carry year, start_reserves, component_liability, surplus, and score."""
     width, height = 700, 340
-    left, right, top, bottom = 64, 62, 16, 72
+    left, right, top, bottom = 64, 62, 30, 72  # top fits the label box drawn above a score of 1000
     plot_w, plot_h = width - left - right, height - top - bottom
     keys = ("start_reserves", "component_liability", "surplus")
     values = [float(Decimal(str(row[k]))) for row in rows for k in keys]
     lo, hi = min(0.0, *values), max(0.0, *values)
-    step = _nice_step((hi - lo) or 1.0)
+    step = _nice_step((hi - lo) or 1000.0)
     lo, hi = math.floor(lo / step) * step, math.ceil(hi / step) * step
+    hi = max(hi, lo + step)  # every value is 0
 
     def y_money(v: float) -> float:
         return top + plot_h * (hi - v) / (hi - lo)

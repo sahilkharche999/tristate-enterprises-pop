@@ -26,7 +26,8 @@ h3 { font-size: 10pt; font-weight: normal; margin: 0 0 8pt; }
 .spaced { margin-top: 28pt; }
 .page { page-break-before: always; }
 
-.cover { text-align: center; padding-top: 1.6in; }
+/* The page box is 9.55in tall. The cover fills it and the copyright sits at its foot, so a long name pushes nothing to page 2. */
+.cover { text-align: center; padding-top: 1.6in; height: 9.5in; box-sizing: border-box; position: relative; }
 .cover h1 { font-size: 26pt; margin: 18pt 0 10pt; }
 .tagline { font-style: italic; font-size: 10pt; color: #444444; }
 .for { font-size: 10pt; margin-bottom: 6pt; }
@@ -35,7 +36,7 @@ h3 { font-size: 10pt; font-weight: normal; margin: 0 0 8pt; }
 .prepared-label { font-size: 9pt; margin-top: 44pt; }
 .prepared-for { font-size: 13pt; margin-top: 16pt; }
 .cover-date { font-size: 12pt; margin-top: 44pt; }
-.cover-copyright { font-size: 8pt; margin-top: 2.2in; line-height: 2; }
+.cover-copyright { font-size: 8pt; line-height: 2; position: absolute; bottom: 0.4in; left: 0; right: 0; margin: 0; }
 
 table.bands { border-collapse: collapse; margin: 12pt auto 6pt; width: 72%; }
 table.bands th, table.bands td { border: 0.75pt solid #c9c9c9; padding: 5pt 8pt; text-align: left; }
