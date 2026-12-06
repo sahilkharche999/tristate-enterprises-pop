@@ -147,3 +147,14 @@ def test_first_projected_year_uses_the_rating_years_percent_funded():
 
     assert first.percent_funded == 46
     assert first.score == score_year(2026, answers, []).total
+
+
+def test_negative_reserves_score_like_zero_percent_funded():
+    # A projected year can start with a negative reserve balance. The doc's formula
+    # is 140 x percent funded, so the points stop at 0 the same way they stop at 140.
+    broke = score_year(2026, {"res_funding": D(-90)}, [])
+    empty = score_year(2026, {"res_funding": D(0)}, [])
+
+    assert broke.metric_points["res_funding"] == 0
+    assert broke.categories["reserve"].punitive_lost == 140
+    assert broke.total == empty.total

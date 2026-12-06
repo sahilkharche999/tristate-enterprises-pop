@@ -70,7 +70,7 @@ def _points(metric: Metric, values: Mapping[str, object]) -> Decimal:
     if metric.kind == "lookup":
         return next((points for floor, points in metric.table if value >= floor), Decimal(0))
     if metric.kind == "percent_funded":
-        return Decimal(0) if value is None else metric.max_points * min(value / 100, Decimal(1))
+        return Decimal(0) if value is None else metric.max_points * min(max(value, Decimal(0)), Decimal(100)) / 100
     funded = values[_FUNDED_KEY]
     improved = value is not None and funded is not None and funded > value
     return metric.max_points if improved else Decimal(0)
