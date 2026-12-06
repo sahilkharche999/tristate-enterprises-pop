@@ -135,3 +135,15 @@ def test_category_at_exactly_half_rounds_up():
 
     assert result.categories["administrative"].score == 181
     assert result.total == 981
+
+
+def test_first_projected_year_uses_the_rating_years_percent_funded():
+    # The package prints a whole percent, or the manager overrides it. The rating year's
+    # projected score must then equal the rating year's own score.
+    answers = {"res_funding": D(46)}
+    plan = [PlanYear(2026, D(2260000), D(4755632), D(0), D(0), D(0))]
+
+    first = project(answers, plan, 279, [])[0]
+
+    assert first.percent_funded == 46
+    assert first.score == score_year(2026, answers, []).total

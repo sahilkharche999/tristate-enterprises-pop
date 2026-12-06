@@ -100,8 +100,11 @@ def project(answers: Answers, plan: Sequence[PlanYear], units: int, history: His
     rolling = list(history)
     last_year = answers.get(_LAST_YEAR_KEY)
     rows = []
-    for row in plan:
+    for index, row in enumerate(plan):
         funded = row.start_reserves / row.component_liability * 100 if row.component_liability else Decimal(0)
+        if index == 0 and answers.get(_FUNDED_KEY) is not None:
+            # The first row is the rating year, so it must agree with score_year on the same answers.
+            funded = answers[_FUNDED_KEY]
         scored = score_year(row.year, {**answers, _FUNDED_KEY: funded, _LAST_YEAR_KEY: last_year}, rolling)
         rolling.insert(0, {c: s.punitive_lost for c, s in scored.categories.items()})
         surplus = row.start_reserves - row.component_liability
