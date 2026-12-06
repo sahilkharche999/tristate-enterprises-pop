@@ -56,13 +56,13 @@
   <div class="factors">
     {% if positives %}
     <div class="factor-column">
-      <h3 class="positive">Top {{ count_word[positives|length]|capitalize }} Factors Positively Affecting Score:</h3>
+      <h3 class="positive">Top {% if positives|length > 1 %}{{ count_word[positives|length]|capitalize }} Factors{% else %}Factor{% endif %} Positively Affecting Score:</h3>
       {% for headline, line in positives %}<p class="factor"><strong>{{ headline }}</strong><br>{{ line }}</p>{% endfor %}
     </div>
     {% endif %}
     {% if negatives %}
     <div class="factor-column">
-      <h3 class="negative">Top {{ count_word[negatives|length]|capitalize }} Factors Affecting Score:</h3>
+      <h3 class="negative">Top {% if negatives|length > 1 %}{{ count_word[negatives|length]|capitalize }} Factors{% else %}Factor{% endif %} Affecting Score:</h3>
       {% for item in negatives %}<p class="factor"><strong>{{ item.headline }}</strong><br>{{ item.factor }}</p>{% endfor %}
     </div>
     {% endif %}
@@ -119,9 +119,9 @@
 
 <section class="page">
   <h2>Rating Specifics</h2>
-  <p>{{ text.RATING_SPECIFICS_INTRO.format(year=year) }}</p>
+  <p>{{ text.RATING_SPECIFICS_INTRO.format(year=span) }}</p>
   <p class="chart-title">Rating Specifics</p>
-  <p class="chart-subtitle">Categories for {{ year }}, Rating Index Score {{ total }}</p>
+  <p class="chart-subtitle">Categories for {{ span }}, Rating Index Score {{ total }}{% if several_years %} in {{ year }}{% endif %}</p>
   <div class="chart">{{ specifics_chart }}</div>
   <h2>Improvement</h2>
   <p>{{ improvement }}</p>
@@ -131,9 +131,9 @@
 <section class="page">
   <h2>{{ section.label }}</h2>
   {% for reason in section.reasons %}<p>{{ reason }}</p>{% endfor %}
-  <p>{{ text.CATEGORY_CHART_INTRO.format(year=year) }}</p>
+  <p>{{ text.CATEGORY_CHART_INTRO.format(year=span) }}</p>
   <p class="chart-title">{{ section.label }} Category</p>
-  <p class="chart-subtitle">{{ year }}</p>
+  <p class="chart-subtitle">{{ span }}</p>
   <div class="chart">{{ section.chart }}</div>
 </section>
 {% endfor %}
@@ -146,9 +146,9 @@
   <p>{{ text.APPENDIX_INTRO }}</p>
   {% for item in appendix %}
   <div class="appendix-item">
-    <p>{{ text.CATEGORY_CHART_INTRO.format(year=year) }}</p>
+    <p>{{ text.CATEGORY_CHART_INTRO.format(year=span) }}</p>
     <p class="chart-title">{{ item.label }} Category</p>
-    <p class="chart-subtitle">{{ year }}</p>
+    <p class="chart-subtitle">{{ span }}</p>
     <div class="chart">{{ item.chart }}</div>
   </div>
   {% endfor %}

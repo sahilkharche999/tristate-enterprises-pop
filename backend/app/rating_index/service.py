@@ -23,6 +23,7 @@ from .metrics import CATEGORIES, METRICS
 # One entry per answer key, in the doc's order. Both reserve-study metrics share a key and a default.
 _DEFAULTS = {m.answer_key: m.default for m in METRICS}
 _KINDS = {m.answer_key: m.kind for m in METRICS}
+_OPTIONAL = {m.answer_key for m in METRICS if m.kind == "progress"}  # a bonus, so an empty answer costs nothing
 _HISTORY_YEARS = 4
 
 _UPSERT = text(
@@ -49,6 +50,16 @@ def load_rating(session: Session, hoa_id: int, year: Optional[int] = None) -> di
     current = saved.get(year, {})
     evaluated, _, _ = _evaluate(session, prop, year, _parse_answers(current.get("answers", {})), saved)
     return _body(prop, year, current.get("version", 0), evaluated, current.get("report", {}))
+
+
+def earlier_percents(session: Session, hoa_id: int, year: int) -> dict[int, dict[str, int]]:
+    """Category percents of the up to four earlier saved years, for the PDF's charts."""
+    _, _, saved = _open(session, hoa_id, year)
+    return {
+        earlier: {category: c["percent"] for category, c in row["result"]["categories"].items()}
+        for earlier, row in saved.items()
+        if earlier < year and row["result"]
+    }
 
 
 def preview_rating(session: Session, hoa_id: int, year: Optional[int], answers: Any) -> dict:
@@ -141,7 +152,7 @@ def _evaluate(
     score = score_year(year, values, history)
     evaluated = {
         "answers": answers,
-        "unconfirmed": [key for key, answer in answers.items() if answer["source"] == "default"],
+        "unconfirmed": [key for key, answer in answers.items() if answer["source"] == "default" and key not in _OPTIONAL],
         "budget_data": {"available": computed is not None, "reason": reason},
         "result": _result(score),
         "projection": [_projection_row(p) for p in project(values, plan, prop.units or 0, history)],
@@ -155,10 +166,17 @@ def _body(prop: Property, year: int, version: int, evaluated: dict[str, Any], re
         "year": year,
         "version_int": version,
         "categories": [asdict(c) for c in CATEGORIES],
-        "metrics": [asdict(m) for m in METRICS],
+        "metrics": [_sized(asdict(m), prop.units) for m in METRICS],
         **evaluated,
         "report": {"prepared_for": "", "overview": _overview(prop), **report},
     })
+
+
+def _sized(metric: dict[str, Any], units: Optional[int]) -> dict[str, Any]:
+    """Minutes are due annually under 10 units and quarterly from 10 up. Unknown units keep the question that names both."""
+    if metric["id"] == "adm_minutes" and units:
+        metric["question"] = f"Does the HOA keep its {'annual' if units < 10 else 'quarterly'} minutes?"
+    return metric
 
 
 def _result(score: YearScore) -> dict[str, Any]:

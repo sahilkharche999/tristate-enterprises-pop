@@ -139,7 +139,8 @@ IMPROVE_ONE = " The one category in this rating that can be improved is: {names}
 IMPROVE_MANY = " The {count} categories in this rating that can be improved are: {names}."
 IMPROVE_NONE = " Every category in this rating received a top score."
 
-CONCLUSION_LEAD = "The biggest contributor to the RII score is the {label} category. "
+CONCLUSION_LEAD = "The biggest contributor to the RII score is the {label} category. "  # the sample's, for Reserve
+CONCLUSION_WEAKEST = "The {label} category lost the most points in this rating. "
 CONCLUSION = {
     "reserve": (
         "Ratings for HOAs that fail to effectively manage their reserve account reflect negatively on their score. "
@@ -218,7 +219,7 @@ METRIC_COPY = {
                                  "An operating shortfall " + _HIGHER_FEES),
     "op_reserve_allocation": MetricCopy("Reserve Allocation", "Reserve contributions will not fully fund the reserve",
                                         "When an HOA's reserve contributions will not fully fund the reserve" + _HIT,
-                                        "Underfunded reserves could lead to higher HOA fees and/or a special assessment."),
+                                        "Contributions that fall short of the funding plan leave less in reserve when major repairs come due."),
     "op_cpa_review": MetricCopy("CPA Review", "A qualified CPA has not reviewed the financials",
                                 "When a qualified CPA has not reviewed an HOA's financials" + _HIT),
     "op_delinquency": MetricCopy("Delinquencies", "Delinquencies exceed 3% of fees collected",
@@ -289,5 +290,6 @@ REVIEW_WITH_BOB = frozenset({
     "CONCLUSION.visual",
     "CONCLUSION.property",
     "CONCLUSION_TOP",
+    "CONCLUSION_WEAKEST",
     *(f"METRIC_COPY.{key}" for key in METRIC_COPY if key not in ("prop_litigation", "res_funding")),
 })

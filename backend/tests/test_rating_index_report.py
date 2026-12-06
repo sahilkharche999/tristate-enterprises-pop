@@ -190,3 +190,57 @@ def test_a_250_character_name_keeps_the_cover_on_one_page():
 
     assert "Copyright © 2026, Rating Index Inc. All Rights Reserved" in pages[0]
     assert pages[1].startswith("Legal Disclaimer")
+
+
+def test_one_point_short_of_the_max_is_not_a_top_score():
+    payload = build_payload({"res_funding": D("99.5")})
+    assert payload["result"]["categories"]["reserve"] == {"score": 299, "max": 300, "percent": 100}
+
+    pages = _pages(render_report(payload, generated_on=GENERATED_ON))
+
+    assert "Reserves are well funded" not in _page(pages, "Report Insights")
+    assert "The one category in this rating that can be improved is: Reserve." in _page(pages, "Improvement A rating of")
+    improvement = pages.index(_page(pages, "Improvement A rating of"))
+    conclusion = pages.index(_page(pages, "Conclusion "))
+    assert any("Reserve Category" in p for p in pages[improvement + 1:conclusion])
+    assert "Reserve Category" not in " ".join(pages[conclusion:])
+    assert "The biggest contributor to the RII score is the Reserve category." in pages[conclusion]
+
+
+def test_factor_headings_count_and_the_conclusion_names_the_weakest_category():
+    one_loss = _pages(render_report(build_payload({"res_funding": D(100), "prop_litigation": True}), generated_on=GENERATED_ON))
+    insights = _page(one_loss, "Report Insights")
+    assert "Top Three Factors Positively Affecting Score:" in insights
+    assert "Top Factor Affecting Score:" in insights
+    conclusion = _page(one_loss, "Conclusion ")
+    assert "The Property category lost the most points in this rating." in conclusion
+    assert "biggest contributor" not in conclusion
+
+    one_top = build_payload({"res_funding": D(78), "prop_litigation": True, "adm_bylaws": False, "op_insurance": False})
+    insights = _page(_pages(render_report(one_top, generated_on=GENERATED_ON)), "Report Insights")
+    assert "Top Factor Positively Affecting Score:" in insights
+    assert "Top Two Factors Affecting Score:" in insights
+
+
+def test_the_reserve_allocation_advisory_does_not_repeat_the_funding_one():
+    payload = build_payload({"res_funding": D(46), "op_reserve_allocation": False})
+    advisories = _page(_pages(render_report(payload, generated_on=GENERATED_ON)), "Advisories")
+
+    assert "Low reserves could lead to higher HOA fees and/or a special assessment." in advisories
+    assert "funding plan" in advisories
+    assert "Underfunded reserves" not in advisories
+
+
+def test_saved_history_adds_a_bar_per_year_to_the_category_charts():
+    payload = sample_like_payload()
+    earlier = {
+        2024: {"administrative": 100, "operating": 100, "visual": 100, "property": 91, "reserve": 41},
+        2025: {"administrative": 100, "operating": 100, "visual": 100, "property": 88, "reserve": 47},
+    }
+
+    pages = _pages(render_report(payload, generated_on=GENERATED_ON, history=earlier))
+
+    assert "The following graph illustrates this rating for 2024–2026:" in _page(pages, "Rating Specifics")
+    property_page = _page(pages, "Property Category")
+    assert "The following graph illustrates the rating for this category for 2024–2026:" in property_page
+    assert "91% 2024 88% 2025 68% 2026" in property_page

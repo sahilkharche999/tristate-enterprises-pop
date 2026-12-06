@@ -6,7 +6,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Optional
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 from markupsafe import Markup
@@ -67,11 +67,16 @@ def _unique(values) -> list:
     return list(dict.fromkeys(values))
 
 
-def _context(payload: Mapping[str, Any], generated_on: date) -> dict[str, Any]:
+def _context(payload: Mapping[str, Any], generated_on: date, history: Mapping[int, Mapping[str, int]]) -> dict[str, Any]:
     result = payload["result"]
     year = payload["year"]
     labels = {c["id"]: c["label"] for c in payload["categories"]}
     percents = {cid: int(result["categories"][cid]["percent"]) for cid in labels}
+    # A percent rounds 299 of 300 up to 100, so only the score says whether a category is at the top.
+    top = {cid: result["categories"][cid]["score"] == result["categories"][cid]["max"] for cid in labels}
+    yearly = {**history, year: percents}
+    rated_years = sorted(yearly)
+    span = f"{rated_years[0]}–{rated_years[-1]}" if len(rated_years) > 1 else str(year)
     losses = _losses(payload)
 
     negatives = []
@@ -80,9 +85,9 @@ def _context(payload: Mapping[str, Any], generated_on: date) -> dict[str, Any]:
             negatives.append(item["copy"])
     negatives = negatives[:2]
     advisories = _unique(item["copy"].advisory for item in losses if item["copy"].advisory)
-    positives = [text.POSITIVES[cid] for cid in text.POSITIVES if percents[cid] == 100][:3]
+    positives = [text.POSITIVES[cid] for cid in text.POSITIVES if top[cid]][:3]
 
-    to_improve = sorted((cid for cid in labels if percents[cid] < 100), key=lambda cid: percents[cid])
+    to_improve = sorted((cid for cid in labels if not top[cid]), key=lambda cid: percents[cid])
     improvement = text.IMPROVEMENT.format(total=result["total"], band=result["band"])
     names = _join([labels[cid] for cid in to_improve]) if to_improve else ""
     if not to_improve:
@@ -93,10 +98,14 @@ def _context(payload: Mapping[str, Any], generated_on: date) -> dict[str, Any]:
         improvement += text.IMPROVE_MANY.format(count=_COUNT[len(to_improve)], names=names)
 
     weakest = max(labels, key=lambda cid: result["categories"][cid]["max"] - result["categories"][cid]["score"])
-    if percents[weakest] == 100:
+    if top[weakest]:
         conclusion = text.CONCLUSION_TOP
     else:
-        conclusion = text.CONCLUSION_LEAD.format(label=labels[weakest]) + text.CONCLUSION[weakest]
+        lead = text.CONCLUSION_LEAD if weakest == "reserve" else text.CONCLUSION_WEAKEST
+        conclusion = lead.format(label=labels[weakest]) + text.CONCLUSION[weakest]
+
+    def by_year(cid: str) -> Markup:
+        return Markup(charts.category_bars([(y, [yearly[y][cid]]) for y in rated_years]))
 
     sections = []
     for cid in to_improve:
@@ -104,12 +113,9 @@ def _context(payload: Mapping[str, Any], generated_on: date) -> dict[str, Any]:
         sections.append({
             "label": labels[cid],
             "reasons": reasons or [text.CATEGORY_HISTORY_REASON],
-            "chart": Markup(charts.category_bars([(year, percents[cid])])),
+            "chart": by_year(cid),
         })
-    appendix = [
-        {"label": labels[cid], "chart": Markup(charts.category_bars([(year, percents[cid])]))}
-        for cid in labels if percents[cid] == 100
-    ]
+    appendix = [{"label": labels[cid], "chart": by_year(cid)} for cid in labels if top[cid]]
 
     rows = payload["projection"]
     projection = None
@@ -143,6 +149,8 @@ def _context(payload: Mapping[str, Any], generated_on: date) -> dict[str, Any]:
         "text": text,
         "hoa": payload["hoa"],
         "year": year,
+        "span": span,
+        "several_years": len(rated_years) > 1,
         "date": _long_date(generated_on),
         "copyright": text.FOOTER_COPYRIGHT.format(year=generated_on.year),
         "prepared_for": payload["report"]["prepared_for"] or "",
@@ -158,7 +166,7 @@ def _context(payload: Mapping[str, Any], generated_on: date) -> dict[str, Any]:
             text.CATEGORY_RATING[cid] + text.CATEGORY_SCORE.format(percent=percents[cid]) for cid in text.RATING_ORDER
         ],
         "projection": projection,
-        "specifics_chart": Markup(charts.category_bars([(labels[cid], percents[cid]) for cid in labels])),
+        "specifics_chart": Markup(charts.category_bars([(labels[cid], [yearly[y][cid] for y in rated_years]) for cid in labels], rated_years)),
         "improvement": improvement,
         "sections": sections,
         "conclusion": conclusion,
@@ -167,10 +175,13 @@ def _context(payload: Mapping[str, Any], generated_on: date) -> dict[str, Any]:
     }
 
 
-def render_report(payload: Mapping[str, Any], *, generated_on: date) -> bytes:
+def render_report(
+    payload: Mapping[str, Any], *, generated_on: date, history: Optional[Mapping[int, Mapping[str, int]]] = None
+) -> bytes:
+    """`history` holds the category percents of earlier saved years, which the category charts add as bars."""
     from weasyprint import HTML
 
-    html = _env.get_template("report.html").render(**_context(payload, generated_on))
+    html = _env.get_template("report.html").render(**_context(payload, generated_on, history or {}))
     buf = BytesIO()
     HTML(string=html, base_url=str(TEMPLATES_DIR), url_fetcher=_deny_url_fetcher).write_pdf(target=buf)
     return buf.getvalue()

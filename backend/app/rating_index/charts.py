@@ -15,6 +15,8 @@ MUTED = "#6b6b6b"
 GRID = "#e3e3e3"
 # Validated as a set: distinct hue and lightness, so the bars still separate in black and white.
 SERIES = ("#1f4f8f", "#4fa3e0", "#e0782f")
+# One blue, oldest year lightest. Validated as an ordinal ramp; the newest year is SERIES[0].
+YEARS = ("#84b9f3", "#519ced", "#257de0", "#1b64be", SERIES[0])
 BAND_COLORS = {
     "Excellent": "#2e8b3d",
     "Very Good": "#8cc63f",
@@ -171,11 +173,15 @@ def projection(rows: Sequence[Mapping[str, object]]) -> str:
     return _svg(width, height, body)
 
 
-def category_bars(points: Sequence[tuple[object, int]]) -> str:
-    """One bar per (label, percent): a category's years, or a year's categories."""
-    width, height = 620, 250
-    left, right, top, bottom = 52, 16, 22, 34
+def category_bars(groups: Sequence[tuple[object, Sequence[int]]], years: Sequence[object] = ()) -> str:
+    """One group per (label, percents): a category's years, one bar each, or the categories with a bar per year.
+
+    `years` names the bars in each group, oldest first. A lone bar is labelled with its percent;
+    grouped bars get a legend instead, and the report's text gives their values."""
+    width, height = 620, 250 if len(years) < 2 else 272
+    left, right, top, bottom = 52, 16, 22, 34 if len(years) < 2 else 56
     plot_w, plot_h = width - left - right, height - top - bottom
+    colors = YEARS[-max(len(years), 1):]
 
     def y(percent: float) -> float:
         return top + plot_h * (100 - percent) / 100
@@ -184,12 +190,20 @@ def category_bars(points: Sequence[tuple[object, int]]) -> str:
     for percent in range(0, 101, 20):
         body.append(f'<line x1="{left}" y1="{y(percent):.1f}" x2="{left + plot_w}" y2="{y(percent):.1f}" stroke="{GRID}" stroke-width="1"/>')
         body.append(_text(left - 8, y(percent) + 4, f"{percent}%", size=10, anchor="end", fill=MUTED))
-    group = plot_w / max(len(points), 1)
-    bar_w = min(64.0, group * 0.55)
-    for index, (label, percent) in enumerate(points):
+    group = plot_w / max(len(groups), 1)
+    for index, (label, percents) in enumerate(groups):
         center = left + group * (index + 0.5)
-        body.append(_bar(center - bar_w / 2, bar_w, y(0), y(percent), SERIES[0]))
-        body.append(_text(center, y(percent) - 6, f"{percent}%", size=11, weight="bold"))
+        bar_w = min(64.0, group * 0.55) if len(percents) == 1 else min(20.0, group * 0.8 / len(percents) - 2)
+        start = center - (len(percents) * (bar_w + 2) - 2) / 2
+        for slot, percent in enumerate(percents):
+            body.append(_bar(start + slot * (bar_w + 2), bar_w, y(0), y(percent), colors[slot]))
+        if len(percents) == 1:
+            body.append(_text(center, y(percents[0]) - 6, f"{percents[0]}%", size=11, weight="bold"))
         body.append(_text(center, top + plot_h + 18, label, size=11, fill=MUTED))
     body.append(f'<line x1="{left}" y1="{y(0):.1f}" x2="{left + plot_w}" y2="{y(0):.1f}" stroke="{MUTED}" stroke-width="1"/>')
+    x = left + plot_w / 2 - len(years) * 30
+    for year, color in zip(years if len(years) > 1 else (), colors):
+        body.append(f'<rect x="{x:.1f}" y="{height - 19}" width="12" height="10" rx="2" fill="{color}"/>')
+        body.append(_text(x + 18, height - 10, year, size=10.5, anchor="start"))
+        x += 60
     return _svg(width, height, body)

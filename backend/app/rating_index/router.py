@@ -82,9 +82,10 @@ def get_rating_index_pdf(
 ):
     _require_hoa(session, hoa_id)
     payload = service.load_rating(session, hoa_id, year)
-    slug = re.sub(r"[^a-z0-9]+", "-", payload["hoa"]["name"].lower()).strip("-") or f"hoa-{hoa_id}"
+    history = service.earlier_percents(session, hoa_id, payload["year"])
+    slug = re.sub(r"[^a-z0-9]+", "-", payload["hoa"]["name"].lower()).strip("-")[:80].rstrip("-") or f"hoa-{hoa_id}"
     return Response(
-        render_report(payload, generated_on=date.today()),
+        render_report(payload, generated_on=date.today(), history=history),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{slug}-{payload["year"]}-rating-index.pdf"'},
     )

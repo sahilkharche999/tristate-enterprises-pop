@@ -310,3 +310,51 @@ def test_pdf_renders_the_saved_rating(client, db_session):
 
 def test_pdf_unknown_hoa_is_404(client):
     assert client.get("/hoa/987654/rating-index/pdf").status_code == 404
+
+
+def test_pdf_charts_add_earlier_saved_years(client, db_session):
+    import io
+
+    from pypdf import PdfReader
+
+    prop = _hoa(db_session, "Trend Rating HOA")
+    assert _put(client, prop.id, 2025, {"prop_litigation": True}, 0).status_code == 200
+    assert _put(client, prop.id, 2026, {"prop_litigation": True}, 0).status_code == 200
+
+    r = client.get(f"/hoa/{prop.id}/rating-index/pdf?year=2026")
+
+    assert r.status_code == 200, r.text
+    text = " ".join(" ".join(page.extract_text() for page in PdfReader(io.BytesIO(r.content)).pages).split())
+    assert "The following graph illustrates this rating for 2025–2026:" in text
+    assert "86% 2025 79% 2026" in text  # the Property chart, one bar per saved year
+
+
+def test_pdf_filename_slug_stops_at_80_characters(client, db_session):
+    prop = _hoa(db_session, "Grand Estates " * 18)
+
+    r = client.get(f"/hoa/{prop.id}/rating-index/pdf?year=2026")
+
+    assert r.status_code == 200, r.text
+    slug = ("grand-estates-" * 6)[:80]
+    assert r.headers["content-disposition"] == f'attachment; filename="{slug}-2026-rating-index.pdf"'
+
+
+@pytest.mark.parametrize("units, wording", [(8, "annual minutes"), (46, "quarterly minutes")])
+def test_minutes_question_fits_the_hoa_size(client, db_session, units, wording):
+    prop = _hoa(db_session, f"Minutes {units} Rating HOA", units=units)
+
+    metrics = client.get(f"/hoa/{prop.id}/rating-index?year=2026").json()["metrics"]
+
+    question = next(m["question"] for m in metrics if m["id"] == "adm_minutes")
+    assert wording in question
+    assert ("quarterly" if units < 10 else "annual") not in question
+
+
+def test_last_years_percent_funded_is_optional(client, db_session):
+    prop = _hoa(db_session, "Optional Rating HOA")
+
+    body = client.get(f"/hoa/{prop.id}/rating-index?year=2026").json()
+
+    assert body["answers"]["last_year_percent_funded"]["source"] == "default"
+    assert "last_year_percent_funded" not in body["unconfirmed"]
+    assert "res_funding" in body["unconfirmed"]
