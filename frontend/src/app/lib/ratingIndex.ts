@@ -25,14 +25,15 @@ export function answersPayload(answers: RatingAnswersPayload): Record<string, bo
 
 export type SourceChipTone = 'manager' | 'budget' | 'default';
 
-/** The chip beside each question. A local edit wins at once, before the next score call returns. */
+/** The chip beside each question. A local edit wins at once, before the next score call returns. An optional question never asks to be confirmed. */
 export function sourceChip(
   local: RatingAnswerValue | undefined,
   server: RatingAnswer | undefined,
+  optional = false,
 ): { label: string; tone: SourceChipTone } {
   if (isSet(local)) return { label: 'You set this', tone: 'manager' };
   if (server?.source === 'budget') return { label: server.note || 'From budget', tone: 'budget' };
-  return { label: 'Default, please confirm', tone: 'default' };
+  return optional ? { label: 'Optional', tone: 'budget' } : { label: 'Default, please confirm', tone: 'default' };
 }
 
 export function filenameFromDisposition(header: string | null): string | null {
@@ -41,6 +42,6 @@ export function filenameFromDisposition(header: string | null): string | null {
 }
 
 export function ratingPdfFallbackName(hoaName: string, year: number): string {
-  const slug = hoaName.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'hoa';
+  const slug = hoaName.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 80).replace(/-$/, '') || 'hoa';
   return `${slug}-${year}-rating-index.pdf`;
 }

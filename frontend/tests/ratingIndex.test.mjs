@@ -49,4 +49,11 @@ test('PDF filename comes from Content-Disposition, else from the HOA name and ye
   );
   assert.equal(filenameFromDisposition(null), null);
   assert.equal(ratingPdfFallbackName('Old Mill Homeowners Association', 2026), 'old-mill-homeowners-association-2026-rating-index.pdf');
+  assert.equal(ratingPdfFallbackName('Grand Estates '.repeat(18), 2026), `${'grand-estates-'.repeat(6).slice(0, 80)}-2026-rating-index.pdf`);
+});
+
+test('an optional question with no answer is not asked to be confirmed', () => {
+  const empty = { value: null, source: 'default', note: null };
+  assert.deepEqual(sourceChip(undefined, empty, true), { label: 'Optional', tone: 'budget' });
+  assert.equal(sourceChip('70', empty, true).label, 'You set this');
 });

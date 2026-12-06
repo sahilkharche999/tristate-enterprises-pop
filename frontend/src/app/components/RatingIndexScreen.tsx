@@ -105,9 +105,10 @@ interface MetricRowProps {
 
 function MetricRow({ metric, local, server, points, onChange }: MetricRowProps) {
   const key = metric.answer_key;
-  const chip = sourceChip(local, server);
+  const chip = sourceChip(local, server, metric.kind === 'progress');
   // Right after a Reset the server still holds the old manager value until the next score call returns.
   const fallback = server?.source === 'manager' ? metric.default : server?.value;
+  const canConfirm = chip.tone === 'default' && fallback != null;
 
   let control;
   if (metric.kind === 'yes_no') {
@@ -144,7 +145,7 @@ function MetricRow({ metric, local, server, points, onChange }: MetricRowProps) 
           max={100}
           step="any"
           value={value}
-          onChange={(e) => onChange(key, e.target.value)}
+          onChange={(e) => onChange(key, e.target.value === '' ? null : e.target.value)}
           className="w-28 bg-white"
           aria-label={metric.label}
         />
@@ -167,6 +168,16 @@ function MetricRow({ metric, local, server, points, onChange }: MetricRowProps) 
           <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${CHIP_CLASSES[chip.tone]}`}>
             {chip.label}
           </span>
+          {canConfirm ? (
+            <button
+              type="button"
+              onClick={() => onChange(key, fallback)}
+              aria-label={`Confirm ${metric.label}`}
+              className="cursor-pointer text-xs text-[#525252] underline underline-offset-2 hover:text-[#111111]"
+            >
+              Confirm
+            </button>
+          ) : null}
           {local != null ? (
             <button
               type="button"
@@ -202,12 +213,15 @@ export function RatingIndexScreen() {
   // Every score request takes a number; a response that is not the latest is dropped.
   const scoreSeq = useRef(0);
   const scoreTimer = useRef<number | undefined>(undefined);
+  // The latest answers, so two edits in one tick build on each other.
+  const answersRef = useRef<RatingAnswersPayload>({});
 
   const applyView = useCallback((next: RatingIndexView) => {
     window.clearTimeout(scoreTimer.current);
     scoreSeq.current += 1;
     const saved = managerAnswers(next.answers);
     setView(next);
+    answersRef.current = saved;
     setAnswers(saved);
     setReport(next.report);
     setBaseline(fingerprint(saved, next.report));
@@ -239,7 +253,8 @@ export function RatingIndexScreen() {
 
   const setAnswer = (key: string, value: RatingAnswerValue) => {
     if (!view) return;
-    const next = { ...answers, [key]: value };
+    const next = { ...answersRef.current, [key]: value };
+    answersRef.current = next;
     setAnswers(next);
     const year = view.year;
     window.clearTimeout(scoreTimer.current);
