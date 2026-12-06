@@ -233,3 +233,27 @@ def test_unknown_hoa_returns_404(client):
     assert client.get("/hoa/9999999/rating-index").status_code == 404
     assert _put(client, 9999999, 2026, {}, version=0).status_code == 404
     assert client.post("/hoa/9999999/rating-index/score", json={"answers": {}}).status_code == 404
+
+
+def test_pdf_renders_the_saved_rating(client, db_session):
+    import io
+
+    from pypdf import PdfReader
+
+    prop = _hoa(db_session, "Elm Rating HOA", units=8, city="Mountain View", state="CA", portfolio_year=2027)
+    saved = _put(client, prop.id, 2027, {"prop_litigation": True}, 0)
+    assert saved.status_code == 200, saved.text
+    total = saved.json()["result"]["total"]
+
+    r = client.get(f"/hoa/{prop.id}/rating-index/pdf?year=2027")
+
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.headers["content-disposition"] == 'attachment; filename="elm-rating-hoa-2027-rating-index.pdf"'
+    text = "".join(page.extract_text() for page in PdfReader(io.BytesIO(r.content)).pages)
+    assert "Elm Rating HOA" in text
+    assert f"the aggregate rating for this HOA is: {total}" in text
+
+
+def test_pdf_unknown_hoa_is_404(client):
+    assert client.get("/hoa/987654/rating-index/pdf").status_code == 404
