@@ -42,9 +42,9 @@ def put_rating_index(
     hoa_id: int,
     year: Optional[int] = YearQuery,
     payload: dict = Body(...),
-    if_match: int = Depends(require_if_match),
     session: Session = Depends(get_session),
     current_user: dict = Depends(get_current_user),  # noqa: ARG001
+    if_match: int = Depends(require_if_match),  # after auth, so a signed-out caller gets 401
 ):
     _require_hoa(session, hoa_id)
     try:

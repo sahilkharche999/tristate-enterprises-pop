@@ -269,6 +269,15 @@ def test_put_without_if_match_returns_428(client, db_session):
     assert client.get(f"/hoa/{prop.id}/rating-index?year=2026").json()["version_int"] == 0
 
 
+def test_put_signed_out_returns_401_before_if_match(client, db_session):
+    prop = _hoa(db_session, "Signed Out Rating HOA")
+    client.headers.pop("Authorization")
+
+    r = client.put(f"/hoa/{prop.id}/rating-index?year=2026", json={"answers": {}})
+
+    assert r.status_code == 401
+
+
 @pytest.mark.parametrize("year", [1, 1989, 2101])
 def test_year_outside_1990_to_2100_is_rejected(client, db_session, year):
     prop = _hoa(db_session, "Year Rating HOA")

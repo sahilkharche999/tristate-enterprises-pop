@@ -105,9 +105,14 @@ interface MetricRowProps {
 
 function MetricRow({ metric, local, server, points, onChange }: MetricRowProps) {
   const key = metric.answer_key;
-  const chip = sourceChip(local, server, metric.kind === 'progress');
-  // Right after a Reset the server still holds the old manager value until the next score call returns.
-  const fallback = server?.source === 'manager' ? metric.default : server?.value;
+  // What the box shows while it has focus, so clearing it to retype doesn't snap back to the fallback.
+  const [draft, setDraft] = useState<string | null>(null);
+  // After a Reset the server still holds the old manager value until the next score call returns.
+  const pending = !isSet(local) && server?.source === 'manager';
+  const chip = pending
+    ? { label: 'Updating…', tone: 'default' as const }
+    : sourceChip(local, server, metric.kind === 'progress');
+  const fallback = pending ? undefined : server?.value;
   const canConfirm = chip.tone === 'default' && fallback != null;
 
   let control;
@@ -132,7 +137,7 @@ function MetricRow({ metric, local, server, points, onChange }: MetricRowProps) 
     );
   } else {
     // Walking Score is a 0-100 score; every other number answer is a percent.
-    const value = local != null ? String(local) : typeof fallback === 'string' ? fallback : '';
+    const value = draft ?? (local != null ? String(local) : typeof fallback === 'string' ? fallback : '');
     control = (
       <div className="flex items-center gap-1.5">
         {metric.kind === 'progress' ? (
@@ -142,10 +147,14 @@ function MetricRow({ metric, local, server, points, onChange }: MetricRowProps) 
           type="number"
           inputMode="decimal"
           min={0}
-          max={100}
+          max={metric.kind === 'lookup' ? 100 : undefined}
           step="any"
           value={value}
-          onChange={(e) => onChange(key, e.target.value === '' ? null : e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            onChange(key, e.target.value === '' ? null : e.target.value);
+          }}
+          onBlur={() => setDraft(null)}
           className="w-28 bg-white"
           aria-label={metric.label}
         />
@@ -258,8 +267,9 @@ export function RatingIndexScreen() {
     setAnswers(next);
     const year = view.year;
     window.clearTimeout(scoreTimer.current);
+    // Bump now, so a score call already in flight can't land after this edit.
+    const seq = ++scoreSeq.current;
     scoreTimer.current = window.setTimeout(() => {
-      const seq = ++scoreSeq.current;
       scoreRatingIndex(hoaId, year, answersPayload(next))
         .then((score) => {
           if (seq !== scoreSeq.current) return;

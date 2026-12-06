@@ -77,10 +77,19 @@ function view() {
 let root;
 let scored;
 
+// Like the server: a score call answers with the sent answers as the manager's, and every other key falls back to its default.
 globalThis.fetch = async (url, init = {}) => {
   const body = init.body ? JSON.parse(init.body) : null;
-  if (String(url).includes('/score')) scored.push(body.answers);
-  return new Response(JSON.stringify(view()), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const next = view();
+  if (String(url).includes('/score')) {
+    scored.push(body.answers);
+    for (const m of METRICS) {
+      next.answers[m.id] = m.id in body.answers
+        ? { value: body.answers[m.id], source: 'manager', note: null }
+        : { value: m.default, source: 'default', note: null };
+    }
+  }
+  return new Response(JSON.stringify(next), { status: 200, headers: { 'Content-Type': 'application/json' } });
 };
 
 beforeEach(async () => {
@@ -132,6 +141,10 @@ function setInput(element, value) {
   element.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+function blur(element) {
+  element.dispatchEvent(new dom.window.FocusEvent('focusout', { bubbles: true }));
+}
+
 function row(label) {
   return [...document.querySelectorAll('h3')].find((h) => h.textContent === label).closest('div.border-t');
 }
@@ -143,15 +156,42 @@ async function waitForScore() {
   return scored.at(-1);
 }
 
-test('emptying a number box resets it and shows the value being scored', async () => {
+test('emptying a number box resets it and shows the value being scored once it loses focus', async () => {
   assert.equal(input('Walking Score').value, '85');
 
   await act(async () => setInput(input('Walking Score'), ''));
 
-  assert.equal(input('Walking Score').value, '100');
-  assert.match(row('Walking Score').textContent, /Default, please confirm/);
+  assert.equal(input('Walking Score').value, '');
   assert.doesNotMatch(row('Walking Score').textContent, /Reset/);
   assert.deepEqual(await waitForScore(), {});
+  await act(async () => blur(input('Walking Score')));
+  assert.equal(input('Walking Score').value, '100');
+  assert.match(row('Walking Score').textContent, /Default, please confirm/);
+});
+
+test('clearing a number box and typing a new value keeps what was typed', async () => {
+  const type = (key) => setInput(input('Walking Score'), input('Walking Score').value + key);
+  await act(async () => setInput(input('Walking Score'), ''));
+  await act(async () => type('7'));
+  await act(async () => type('5'));
+
+  assert.equal(input('Walking Score').value, '75');
+  assert.deepEqual(await waitForScore(), { vis_walk_score: '75' });
+});
+
+test('Reset waits for the score instead of offering to confirm the old default', async () => {
+  await act(async () => button('Reset').click());
+
+  assert.match(row('Walking Score').textContent, /Updating/);
+  assert.equal(row('Walking Score').querySelector('button[aria-label^="Confirm"]'), null);
+  assert.deepEqual(await waitForScore(), {});
+  assert.match(row('Walking Score').textContent, /Default, please confirm/);
+  assert.equal(input('Walking Score').value, '100');
+});
+
+test('only 0-100 lookups cap the number box at 100', () => {
+  assert.equal(input('Walking Score').getAttribute('max'), '100');
+  assert.equal(input('Reserve Progress').getAttribute('max'), null);
 });
 
 test('Confirm keeps the default as the manager answer', async () => {
