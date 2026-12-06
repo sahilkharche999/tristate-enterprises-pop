@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Download,
   FileText,
+  Gauge,
   History,
   Lock,
   PackageCheck,
@@ -290,6 +291,15 @@ export function GeneratedBudgetScreen({
                 >
                   <PackageCheck className="mr-2 h-4 w-4" />
                   Disclosure Package (download last PDF)
+                </Button>
+              </Link>
+              <Link to={`/hoa/${hoaId}/rating-index`}>
+                <Button
+                  variant="outline"
+                  className="border-[#d4d4d4] text-[#525252] hover:bg-[#f5f5f5]"
+                >
+                  <Gauge className="mr-2 h-4 w-4" />
+                  Rating Index
                 </Button>
               </Link>
               <Link to={`/hoa/${hoaId}/sync-history`}>

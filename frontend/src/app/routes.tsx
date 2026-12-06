@@ -7,6 +7,7 @@ import { SettingsSelector } from "./components/SettingsSelector";
 import { BudgetScreenWrapper } from "./components/BudgetScreenWrapper";
 import { SyncHistoryScreen } from "./components/SyncHistoryScreen";
 import { DisclosureWorkspaceScreen } from "./components/DisclosureWorkspaceScreen";
+import { RatingIndexScreen } from "./components/RatingIndexScreen";
 import { AssessmentMappingReviewScreen } from "./components/AssessmentMappingReviewScreen";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
@@ -38,6 +39,10 @@ export const router = createBrowserRouter([
   {
     path: "/hoa/:id/disclosure",
     element: <ProtectedRoute><DisclosureWorkspaceScreen /></ProtectedRoute>,
+  },
+  {
+    path: "/hoa/:id/rating-index",
+    element: <ProtectedRoute><RatingIndexScreen /></ProtectedRoute>,
   },
   {
     path: "/hoa/:id/assessment-mapping-review",

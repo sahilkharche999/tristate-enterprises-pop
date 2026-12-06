@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Download,
   FileText,
+  Gauge,
   MoreHorizontal,
   PackageCheck,
   Settings,
@@ -1550,6 +1551,16 @@ export function BudgetScreen({
                   Disclosure Package
                 </Button>
               </Link>
+              <Link to={`/hoa/${hoaId}/rating-index`}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-[#d4d4d4] text-[#111111] hover:border-[#a3a3a3] hover:bg-[#f5f5f5]"
+                >
+                  <Gauge className="mr-1.5 h-4 w-4" />
+                  Rating Index
+                </Button>
+              </Link>
               <Link to={`/hoa/${hoaId}/settings`}>
               <Button variant="ghost" size="icon" className="hover:bg-[#f5f5f5]">
                 <Settings className="h-5 w-5 text-[#525252]" />
@@ -2032,6 +2043,16 @@ export function BudgetScreen({
                 >
                   <PackageCheck className="mr-1.5 h-4 w-4" />
                   Disclosure Package
+                </Button>
+              </Link>
+              <Link to={`/hoa/${hoaId}/rating-index`}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-[#d4d4d4] px-4 font-medium text-[#111111] hover:border-[#a3a3a3] hover:bg-[#f5f5f5]"
+                >
+                  <Gauge className="mr-1.5 h-4 w-4" />
+                  Rating Index
                 </Button>
               </Link>
               <Link to={`/hoa/${hoaId}/settings`}>
