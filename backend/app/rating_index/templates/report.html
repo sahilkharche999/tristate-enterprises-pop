@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rating Index Score Report: {{ hoa.name }}</title>
+<style>
+{% include "report.css" %}
+@page {
+  @bottom-left { content: "{{ copyright }}\A {{ text.PATENT }}"; }
+  @bottom-center { content: counter(page); }
+  @bottom-right { content: "{{ date }}"; }
+}
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <p class="tagline">{{ text.TAGLINE }}</p>
+  <h1>{{ text.TITLE }}</h1>
+  <p class="for">For</p>
+  <p class="hoa-name">{{ hoa.name }}</p>
+  {% if hoa.city %}<p class="hoa-city">{{ hoa.city }}</p>{% endif %}
+  {% if prepared_for %}
+  <p class="prepared-label">Prepared For</p>
+  <p class="prepared-for">{{ prepared_for }}</p>
+  {% endif %}
+  <p class="cover-date">{{ date }}</p>
+  <p class="cover-copyright">{{ copyright }}<br>{{ text.ALL_RIGHTS }}</p>
+</section>
+
+<section class="page">
+  <h1 class="centered">Legal Disclaimer</h1>
+  <p>{{ text.DISCLAIMER }}</p>
+  <h1 class="centered spaced">Do We Guarantee Our Work?</h1>
+  {% for paragraph in text.GUARANTEE %}<p>{{ paragraph }}</p>{% endfor %}
+</section>
+
+<section class="page">
+  <h1 class="centered">Scoring</h1>
+  <p>{{ text.SCORING_INTRO }}</p>
+  <table class="bands">
+    <thead><tr><th>Bottom Cutoff</th><th>Top Cutoff</th><th>Rating Characterization</th></tr></thead>
+    <tbody>
+    {% for bottom, top, label in band_rows %}
+      <tr{% if label == band %} class="current"{% endif %}><td>{{ bottom }}</td><td>{{ "{:,}".format(top) }}</td><td>{{ label }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <h2>This HOA's Rating</h2>
+  <p>{{ text.AGGREGATE }}<strong>{{ total }}</strong></p>
+  <div class="gauge">{{ gauge }}</div>
+</section>
+
+<section class="page">
+  <h1 class="centered">Report Insights</h1>
+  <div class="factors">
+    {% if positives %}
+    <div class="factor-column">
+      <h3 class="positive">Top {{ count_word[positives|length]|capitalize }} Factors Positively Affecting Score:</h3>
+      {% for headline, line in positives %}<p class="factor"><strong>{{ headline }}</strong><br>{{ line }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% if negatives %}
+    <div class="factor-column">
+      <h3 class="negative">Top {{ count_word[negatives|length]|capitalize }} Factors Affecting Score:</h3>
+      {% for item in negatives %}<p class="factor"><strong>{{ item.headline }}</strong><br>{{ item.factor }}</p>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% if advisories %}
+  <h2 class="negative">Advisories</h2>
+  {% for line in advisories %}<p>{{ line }}</p>{% endfor %}
+  {% endif %}
+  <div class="risk-box">
+    <p class="risk-intro">{{ text.RISK_INTRO }}</p>
+    <p class="risk-head">{{ text.SEVEN_AREAS_INTRO }}</p>
+    <div class="risk-columns">
+      <ol>{% for area in text.SEVEN_AREAS %}<li>{{ area }}</li>{% endfor %}</ol>
+      <div>
+        <p>{{ text.COMPONENTS_LINE }}</p>
+        <p>{{ text.BELOW_GOOD_HEAD }}<br>{{ text.BELOW_GOOD_BODY }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <p class="masthead">{{ hoa.name }}</p>
+  {% if hoa.city %}<p class="masthead-city">{{ hoa.city }}</p>{% endif %}
+  {% if overview %}
+  <h2>Overview</h2>
+  {% for paragraph in overview %}<p>{{ paragraph }}</p>{% endfor %}
+  {% endif %}
+  <h2>Rating</h2>
+  <p>{{ text.RATING_INTRO.format(total=total) }}</p>
+  {% for paragraph in rating_paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+</section>
+
+<section class="page">
+  <h2>Reserve Projection Analysis</h2>
+  {% if projection %}
+  <p>{{ projection.intro }}</p>
+  <p class="chart-title">Reserve Projection Analysis</p>
+  <p class="chart-subtitle">{{ projection.span }}</p>
+  <div class="chart">{{ projection.chart }}</div>
+  <p>{{ projection.table_intro }}</p>
+  <table class="projection">
+    <thead><tr><th></th>{% for y in projection.years %}<th>{{ y }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for label, cells in projection.table %}
+      <tr><th>{{ label }}</th>{% for cell in cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>{{ text.NO_PROJECTION }}</p>
+  {% endif %}
+</section>
+
+<section class="page">
+  <h2>Rating Specifics</h2>
+  <p>{{ text.RATING_SPECIFICS_INTRO.format(year=year) }}</p>
+  <p class="chart-title">Rating Specifics</p>
+  <p class="chart-subtitle">Categories for {{ year }}, Rating Index Score {{ total }}</p>
+  <div class="chart">{{ specifics_chart }}</div>
+  <h2>Improvement</h2>
+  <p>{{ improvement }}</p>
+</section>
+
+{% for section in sections %}
+<section class="page">
+  <h2>{{ section.label }}</h2>
+  {% for reason in section.reasons %}<p>{{ reason }}</p>{% endfor %}
+  <p>{{ text.CATEGORY_CHART_INTRO.format(year=year) }}</p>
+  <p class="chart-title">{{ section.label }} Category</p>
+  <p class="chart-subtitle">{{ year }}</p>
+  <div class="chart">{{ section.chart }}</div>
+</section>
+{% endfor %}
+
+<section class="page">
+  <h2>Conclusion</h2>
+  <p>{{ conclusion }}</p>
+  {% if appendix %}
+  <h2 class="spaced">Appendix</h2>
+  <p>{{ text.APPENDIX_INTRO }}</p>
+  {% for item in appendix %}
+  <div class="appendix-item">
+    <p>{{ text.CATEGORY_CHART_INTRO.format(year=year) }}</p>
+    <p class="chart-title">{{ item.label }} Category</p>
+    <p class="chart-subtitle">{{ year }}</p>
+    <div class="chart">{{ item.chart }}</div>
+  </div>
+  {% endfor %}
+  {% endif %}
+</section>
+
+</body>
+</html>

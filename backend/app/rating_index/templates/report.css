@@ -1,0 +1,77 @@
+@page {
+  size: letter;
+  margin: 0.6in 0.6in 0.85in 0.6in;
+  @bottom-left { white-space: pre; font: 7.5pt/1.5 "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; color: #444444; }
+  @bottom-center { font: 7.5pt "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; color: #444444; }
+  @bottom-right { font: 7.5pt "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; color: #444444; }
+}
+@page :first {
+  @bottom-left { content: none; }
+  @bottom-center { content: none; }
+  @bottom-right { content: none; }
+}
+
+body {
+  font-family: "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.45;
+  color: #1d1d1f;
+  margin: 0;
+}
+p { margin: 0 0 8pt; }
+h1 { font-size: 18pt; font-weight: normal; margin: 0 0 12pt; }
+h2 { font-size: 15pt; font-weight: normal; margin: 14pt 0 6pt; }
+h3 { font-size: 10pt; font-weight: normal; margin: 0 0 8pt; }
+.centered { text-align: center; }
+.spaced { margin-top: 28pt; }
+.page { page-break-before: always; }
+
+.cover { text-align: center; padding-top: 1.6in; }
+.cover h1 { font-size: 26pt; margin: 18pt 0 10pt; }
+.tagline { font-style: italic; font-size: 10pt; color: #444444; }
+.for { font-size: 10pt; margin-bottom: 6pt; }
+.hoa-name { font-size: 20pt; margin-bottom: 4pt; }
+.hoa-city { font-size: 10pt; }
+.prepared-label { font-size: 9pt; margin-top: 44pt; }
+.prepared-for { font-size: 13pt; margin-top: 16pt; }
+.cover-date { font-size: 12pt; margin-top: 44pt; }
+.cover-copyright { font-size: 8pt; margin-top: 2.2in; line-height: 2; }
+
+table.bands { border-collapse: collapse; margin: 12pt auto 6pt; width: 72%; }
+table.bands th, table.bands td { border: 0.75pt solid #c9c9c9; padding: 5pt 8pt; text-align: left; }
+table.bands th { font-weight: bold; }
+table.bands tr.current td { background: #e6e6e6; font-weight: bold; }
+
+.gauge { text-align: center; margin-top: 4pt; }
+.gauge svg { width: 4.1in; height: auto; }
+
+.factors { display: flex; gap: 0.3in; margin-top: 10pt; }
+.factor-column { flex: 1; }
+.factor { font-size: 8.5pt; line-height: 1.35; }
+.factor strong { font-size: 9.5pt; }
+.positive { color: #2e7d32; }
+.negative { color: #c62828; }
+h2.negative { margin-top: 18pt; }
+
+.risk-box { background: #e3e3e3; padding: 14pt 18pt 10pt; margin-top: 24pt; page-break-inside: avoid; }
+.risk-intro { font-size: 11pt; }
+.risk-head { font-weight: bold; }
+.risk-columns { display: flex; gap: 0.3in; }
+.risk-columns ol { margin: 0; padding-left: 14pt; flex: 0 0 1.9in; }
+.risk-columns > div { flex: 1; }
+
+.masthead { text-align: center; font-size: 16pt; margin: 0; }
+.masthead-city { text-align: center; font-size: 9pt; margin-bottom: 10pt; }
+
+.chart-title { text-align: center; font-weight: bold; font-size: 11pt; margin: 14pt 0 0; }
+.chart-subtitle { text-align: center; color: #6b6b6b; font-size: 8.5pt; margin: 0 0 6pt; }
+.chart { text-align: center; page-break-inside: avoid; }
+.chart svg { width: 100%; height: auto; }
+.appendix-item { page-break-inside: avoid; margin-top: 18pt; }
+
+table.projection { border-collapse: collapse; width: 100%; font-size: 7.5pt; margin-top: 4pt; }
+table.projection th, table.projection td { padding: 2.5pt 3pt; text-align: right; white-space: nowrap; }
+table.projection thead th { border-bottom: 0.75pt solid #1d1d1f; font-weight: bold; }
+table.projection tbody th { text-align: left; font-weight: normal; }
+table.projection tbody tr:nth-child(odd) { background: #f2f2f2; }
+table.projection tbody tr:first-child th, table.projection tbody tr:first-child td { font-weight: bold; }
