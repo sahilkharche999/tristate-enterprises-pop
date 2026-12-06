@@ -32,6 +32,7 @@ from .routers.assessment_mapping_review import router as assessment_mapping_revi
 from .routers.allocation_resolution import router as allocation_resolution_router
 from .routers.hoa_settings import router as hoa_settings_router
 from .routers.manual_setup import router as manual_setup_router
+from .rating_index.router import router as rating_index_router
 
 logging.basicConfig(
     level=logging.INFO,
@@ -103,6 +104,7 @@ def create_app() -> FastAPI:
     # hoa_settings router applies Depends(get_current_user) per-endpoint, so no
     # router-level dependency needed (mirrors the disclosure_package pattern).
     app.include_router(hoa_settings_router)
+    app.include_router(rating_index_router)
     # DRE upload router (Phase 3.1 of dre-driven-assessment-engine). Auth is
     # applied per-route via Depends(get_current_user) on every endpoint.
     app.include_router(dre_router)

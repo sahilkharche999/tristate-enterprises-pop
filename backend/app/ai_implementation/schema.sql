@@ -1171,3 +1171,17 @@ CREATE TABLE IF NOT EXISTS annual_package_appendices (
 
 CREATE INDEX IF NOT EXISTS idx_annual_package_appendices_package
     ON annual_package_appendices(package_id, display_order);
+
+-- Rating Index (docs/plans/2026-12-06-rating-index-plan.md): one row per HOA
+-- and year. answers_json holds only what the manager set; budget prefills are
+-- computed again on every read.
+CREATE TABLE IF NOT EXISTS rating_index_years (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    property_id INTEGER NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    rating_year INTEGER NOT NULL,
+    answers_json TEXT NOT NULL DEFAULT '{}',   -- answers the manager set, plus prepared_for and overview text
+    result_json TEXT,                          -- the last saved YearScore, including punitive_lost
+    version_int INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (property_id, rating_year)
+);
