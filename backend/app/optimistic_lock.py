@@ -68,7 +68,7 @@ def require_if_match(
     if if_match is None:
         raise HTTPException(
             status_code=428,
-            detail="If-Match header is required for this endpoint",
+            detail="If-Match header is required for this endpoint. Reload to get the current version, then save again.",
         )
     return parse_if_match(if_match)
 

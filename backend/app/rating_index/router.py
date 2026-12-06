@@ -7,17 +7,18 @@ import re
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from ..ai_implementation.db import get_session
 from ..ai_implementation.db.models import Property
 from ..auth.dependencies import get_current_user
-from ..optimistic_lock import parse_if_match
+from ..optimistic_lock import require_if_match
 from . import service
 from .report import render_report
 
 router = APIRouter(prefix="/hoa", tags=["Rating Index"])
+YearQuery = Query(default=None, ge=1990, le=2100)
 
 
 def _require_hoa(session: Session, hoa_id: int) -> None:
@@ -28,7 +29,7 @@ def _require_hoa(session: Session, hoa_id: int) -> None:
 @router.get("/{hoa_id}/rating-index")
 def get_rating_index(
     hoa_id: int,
-    year: Optional[int] = Query(default=None),
+    year: Optional[int] = YearQuery,
     session: Session = Depends(get_session),
     current_user: dict = Depends(get_current_user),  # noqa: ARG001
 ):
@@ -39,16 +40,15 @@ def get_rating_index(
 @router.put("/{hoa_id}/rating-index")
 def put_rating_index(
     hoa_id: int,
-    year: Optional[int] = Query(default=None),
+    year: Optional[int] = YearQuery,
     payload: dict = Body(...),
-    if_match: Optional[str] = Header(default=None, alias="If-Match"),
+    if_match: int = Depends(require_if_match),
     session: Session = Depends(get_session),
     current_user: dict = Depends(get_current_user),  # noqa: ARG001
 ):
     _require_hoa(session, hoa_id)
-    version = parse_if_match(if_match) if if_match is not None else None
     try:
-        return service.save_rating(session, hoa_id, year, version, payload)
+        return service.save_rating(session, hoa_id, year, if_match, payload)
     except service.StaleRating:
         raise HTTPException(
             status_code=412,
@@ -61,14 +61,14 @@ def put_rating_index(
 @router.post("/{hoa_id}/rating-index/score")
 def score_rating_index(
     hoa_id: int,
-    year: Optional[int] = Query(default=None),
+    year: Optional[int] = YearQuery,
     payload: dict = Body(...),
     session: Session = Depends(get_session),
     current_user: dict = Depends(get_current_user),  # noqa: ARG001
 ):
     _require_hoa(session, hoa_id)
     try:
-        return service.preview_rating(session, hoa_id, year, payload.get("answers") or {})
+        return service.preview_rating(session, hoa_id, year, payload.get("answers", {}))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -76,7 +76,7 @@ def score_rating_index(
 @router.get("/{hoa_id}/rating-index/pdf")
 def get_rating_index_pdf(
     hoa_id: int,
-    year: Optional[int] = Query(default=None),
+    year: Optional[int] = YearQuery,
     session: Session = Depends(get_session),
     current_user: dict = Depends(get_current_user),  # noqa: ARG001
 ):

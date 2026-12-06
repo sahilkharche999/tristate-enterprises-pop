@@ -58,16 +58,16 @@ def preview_rating(session: Session, hoa_id: int, year: Optional[int], answers: 
     return _jsonable({key: evaluated[key] for key in ("answers", "unconfirmed", "result", "projection")})
 
 
-def save_rating(session: Session, hoa_id: int, year: Optional[int], if_match: Optional[int], body: Any) -> dict:
+def save_rating(session: Session, hoa_id: int, year: Optional[int], if_match: int, body: Any) -> dict:
     """Replace the manager's answers for the year and store its score. Raises StaleRating on a version mismatch."""
     if not isinstance(body, dict):
         raise ValueError("The body must be a JSON object.")
-    manager = _parse_answers(body.get("answers") or {})
-    report_in = _parse_report(body.get("report") or {})
+    manager = _parse_answers(body.get("answers", {}))
+    report_in = _parse_report(body.get("report", {}))
     prop, year, saved = _open(session, hoa_id, year)
     current = saved.get(year, {})
     version = current.get("version", 0)
-    if if_match is not None and if_match != version:
+    if if_match != version:
         raise StaleRating
     report = {**current.get("report", {}), **report_in}
     evaluated, score, values = _evaluate(session, prop, year, manager, saved)
@@ -215,8 +215,9 @@ def _parse_answers(raw: Any) -> dict[str, Union[bool, Decimal]]:
             number = None if isinstance(value, bool) else Decimal(str(value))
         except InvalidOperation:
             number = None
-        if number is None or not number.is_finite() or number < 0:
-            raise ValueError(f"{key} must be a number of 0 or more.")
+        limit = 100 if _KINDS[key] == "lookup" else 1_000_000  # percent funded can pass 100
+        if number is None or not number.is_finite() or not 0 <= number <= limit:
+            raise ValueError(f"{key} must be a number from 0 to {limit:,}.")
         parsed[key] = number
     return parsed
 

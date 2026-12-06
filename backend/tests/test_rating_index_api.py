@@ -222,11 +222,64 @@ def test_score_preview_saves_nothing(client, db_session):
     assert client.get(f"/hoa/{prop.id}/rating-index?year=2026").json()["version_int"] == 0
 
 
-@pytest.mark.parametrize("answers", [{"not_a_metric": True}, {"prop_litigation": "yes"}, {"vis_walk_score": "lots"}])
+@pytest.mark.parametrize("answers", [
+    {"not_a_metric": True}, {"prop_litigation": "yes"}, {"vis_walk_score": "lots"},
+    {"res_funding": "NaN"}, {"res_funding": "1e9999999"}, {"res_funding": "1000001"},
+    {"vis_overall_look": "101"}, {"vis_walk_score": "100.5"}, {"vis_location": "250"},
+])
 def test_bad_answers_return_400(client, db_session, answers):
     prop = _hoa(db_session, "Bad Rating HOA")
     assert _put(client, prop.id, 2026, answers, version=0).status_code == 400
     assert client.post(f"/hoa/{prop.id}/rating-index/score", json={"answers": answers}).status_code == 400
+
+
+def test_percent_funded_may_pass_100(client, db_session):
+    prop = _hoa(db_session, "Overfunded Rating HOA")
+    r = _put(client, prop.id, 2026, {"res_funding": "148", "last_year_percent_funded": "151.5"}, version=0)
+    assert r.status_code == 200, r.text
+    assert r.json()["answers"]["res_funding"]["value"] == "148"
+
+
+@pytest.mark.parametrize("body", [
+    {"answers": []}, {"answers": ""}, {"answers": False}, {"answers": 0}, {"answers": None},
+    {"answers": {}, "report": []}, {"answers": {}, "report": ""}, {"answers": {}, "report": 0},
+])
+def test_answers_and_report_must_be_objects(client, db_session, body):
+    prop = _hoa(db_session, "Shape Rating HOA")
+    report = {"prepared_for": "Board of Directors", "overview": "A quiet HOA."}
+    assert _put(client, prop.id, 2026, {"prop_litigation": True}, version=0, report=report).status_code == 200
+
+    url = f"/hoa/{prop.id}/rating-index?year=2026"
+    assert client.put(url, json=body, headers={"If-Match": "1"}).status_code == 400
+    if "report" not in body:
+        assert client.post(f"/hoa/{prop.id}/rating-index/score?year=2026", json=body).status_code == 400
+    kept = client.get(url).json()
+    assert kept["version_int"] == 1
+    assert kept["answers"]["prop_litigation"]["source"] == "manager"
+    assert kept["report"] == report
+
+
+def test_put_without_if_match_returns_428(client, db_session):
+    prop = _hoa(db_session, "Unversioned Rating HOA")
+
+    r = client.put(f"/hoa/{prop.id}/rating-index?year=2026", json={"answers": {"prop_litigation": True}})
+
+    assert r.status_code == 428
+    assert "Reload" in r.json()["detail"]
+    assert client.get(f"/hoa/{prop.id}/rating-index?year=2026").json()["version_int"] == 0
+
+
+@pytest.mark.parametrize("year", [1, 1989, 2101])
+def test_year_outside_1990_to_2100_is_rejected(client, db_session, year):
+    prop = _hoa(db_session, "Year Rating HOA")
+    db_session.add(HOASettings(property_id=prop.id, reserve_study_date="November 25, 2024"))
+    db_session.commit()
+    url = f"/hoa/{prop.id}/rating-index"
+
+    assert client.get(f"{url}?year={year}").status_code == 422
+    assert client.put(f"{url}?year={year}", json={"answers": {}}, headers={"If-Match": "0"}).status_code == 422
+    assert client.post(f"{url}/score?year={year}", json={"answers": {}}).status_code == 422
+    assert client.get(f"{url}/pdf?year={year}").status_code == 422
 
 
 def test_unknown_hoa_returns_404(client):
